@@ -55,7 +55,7 @@
                 <div>
                     <label class="block text-sm font-medium mb-1" for="register-password">Password</label>
                     <input id="register-password" type="password" minlength="6" required autocomplete="new-password" class="w-full border rounded-lg px-3 py-2 outline-none focus:ring-2 focus:ring-blue-500" placeholder="Minimum 6 characters">
-                </div>
+                    </div>
                 <div>
                     <label class="block text-sm font-medium mb-1" for="register-role">Role</label>
                     <select id="register-role" class="w-full border rounded-lg px-3 py-2 outline-none focus:ring-2 focus:ring-blue-500">
@@ -80,7 +80,7 @@
                 <i class="fa-solid fa-hospital-user text-4xl"></i>
                 <div>
                     <h1 class="text-xl md:text-2xl font-bold">Hospital Health</h1>
-                    <p class="text-sm text-blue-100">Hospital Digital Queue System</p>
+                    <p id="active-user-banner" class="text-sm text-blue-100">Hospital Digital Queue System</p>
                 </div>
             </div>
             <nav class="grid grid-cols-2 sm:grid-cols-4 xl:grid-cols-6 gap-2">
@@ -173,7 +173,6 @@
                 <div id="doctor-list" class="space-y-3"></div>
             </div>
         </section>
-
         <section id="tab-lab" class="tab-panel hidden grid lg:grid-cols-2 gap-6">
             <div class="bg-white p-6 rounded-xl shadow border border-slate-200">
                 <h2 class="text-xl font-bold text-blue-700 mb-4"><i class="fa-solid fa-flask mr-2"></i>Lab Patient</h2>
@@ -233,7 +232,7 @@
                     </button>
                 </div>
                 <p id="patient-report-message" class="text-sm text-slate-500 mt-3">Select a patient to preview their clinical report.</p>
-            </div>
+                </div>
             <article id="individual-report-card" class="hidden bg-white rounded-xl border p-8 mb-6"></article>
             <article id="blank-report-card" class="hidden bg-white rounded-xl border p-8 mb-6">
                 <div class="flex items-start justify-between gap-4 border-b pb-5 mb-6">
@@ -283,7 +282,6 @@
                     </div>
                 </section>
             </article>
-
             <div class="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
                 <div class="bg-white rounded-xl border p-5"><p class="text-slate-500">Waiting</p><p id="report-waiting" class="text-3xl font-bold text-yellow-600">0</p></div>
                 <div class="bg-white rounded-xl border p-5"><p class="text-slate-500">Doctor</p><p id="report-doctor" class="text-3xl font-bold text-blue-600">0</p></div>
@@ -327,7 +325,7 @@
                     <div><label class="block text-sm font-medium mb-1" for="staff-email">Email</label><input id="staff-email" type="email" required class="w-full border rounded-lg px-3 py-2"></div>
                     <div><label class="block text-sm font-medium mb-1" for="staff-password">Password</label><input id="staff-password" type="password" minlength="6" class="w-full border rounded-lg px-3 py-2" placeholder="Required for new accounts"></div>
                     <div><label class="block text-sm font-medium mb-1" for="staff-role">Role</label><select id="staff-role" class="w-full border rounded-lg px-3 py-2"><option>Reception</option><option>Doctor</option><option>Laboratory</option><option>Administrator</option></select></div>
-                    <p id="staff-message" class="text-sm text-red-600" role="status"></p>
+                 <p id="staff-message" class="text-sm text-red-600" role="status"></p>
                     <div class="flex gap-2"><button id="staff-submit" class="flex-1 bg-blue-600 hover:bg-blue-700 text-white py-3 rounded-lg font-bold" type="submit">Add Staff</button><button id="staff-cancel" class="hidden border px-4 py-3 rounded-lg" type="button">Cancel</button></div>
                 </form>
                 <div class="lg:col-span-2 bg-white rounded-xl border overflow-x-auto p-5">
@@ -447,18 +445,41 @@
     </div>
 
     <script>
+        function safeLoadJson(key, fallback) {
+            try {
+                const raw = localStorage.getItem(key);
+                return raw ? JSON.parse(raw) : fallback;
+            } catch {
+                return fallback;
+            }
+        }
+
         const AUTH_ACCOUNTS_KEY = "hospitalAccounts";
         const AUTH_SESSION_KEY = "hospitalCurrentUser";
-        let accounts = JSON.parse(localStorage.getItem(AUTH_ACCOUNTS_KEY) || "[]");
+        let accounts = safeLoadJson(AUTH_ACCOUNTS_KEY, []);
+
+        function updateUserBanner() {
+            const banner = document.getElementById("active-user-banner");
+            const session = safeLoadJson(AUTH_SESSION_KEY, null);
+            if (!banner) return;
+            if (session && session.name) {
+                banner.textContent = ${session.name} (${session.role || "Staff"}) • Hospital Digital Queue System;
+            } else {
+                banner.textContent = "Hospital Digital Queue System";
+            }
+        }
 
         function openApp() {
             document.getElementById("auth-screen").classList.add("hidden");
             document.getElementById("app-screen").classList.remove("hidden");
+            updateUserBanner();
+            switchTab("reception");
         }
 
         function openAuth() {
             document.getElementById("app-screen").classList.add("hidden");
             document.getElementById("auth-screen").classList.remove("hidden");
+            updateUserBanner();
         }
 
         document.getElementById("auth-toggle").addEventListener("click", function () {
@@ -483,7 +504,6 @@
                 message.textContent = "This email is already registered.";
                 return;
             }
-
             accounts.push({ name, email, password, role });
             localStorage.setItem(AUTH_ACCOUNTS_KEY, JSON.stringify(accounts));
             localStorage.setItem(AUTH_SESSION_KEY, JSON.stringify({ name, email, role }));
@@ -520,23 +540,23 @@
             openAuth();
         });
 
-        if (localStorage.getItem(AUTH_SESSION_KEY)) {
+        if (safeLoadJson(AUTH_SESSION_KEY, null)) {
             openApp();
         } else {
             openAuth();
         }
 
         const STORAGE_KEY = "hospitalQueuePatients";
-        let patients = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
-        let nextNumber = Math.max(0, ...patients.map(p => p.number)) + 1;
+        let patients = safeLoadJson(STORAGE_KEY, []);
+        let nextNumber = Math.max(0, ...patients.map(p => Number(p.number) || 0)) + 1;
         const DEPARTMENTS_KEY = "hospitalDepartments";
         const APPOINTMENTS_KEY = "hospitalAppointments";
         const MEDICINES_KEY = "hospitalMedicines";
         const BILLS_KEY = "hospitalBills";
-        let departments = JSON.parse(localStorage.getItem(DEPARTMENTS_KEY) || '["General Medicine","Pediatrics","Surgery","Cardiology"]');
-        let appointments = JSON.parse(localStorage.getItem(APPOINTMENTS_KEY) || "[]");
-        let medicines = JSON.parse(localStorage.getItem(MEDICINES_KEY) || "[]");
-        let bills = JSON.parse(localStorage.getItem(BILLS_KEY) || "[]");
+        let departments = safeLoadJson(DEPARTMENTS_KEY, ["General Medicine", "Pediatrics", "Surgery", "Cardiology"]);
+        let appointments = safeLoadJson(APPOINTMENTS_KEY, []);
+        let medicines = safeLoadJson(MEDICINES_KEY, []);
+        let bills = safeLoadJson(BILLS_KEY, []);
 
         function save() {
             localStorage.setItem(STORAGE_KEY, JSON.stringify(patients));
@@ -554,7 +574,7 @@
 
         function escapeHtml(value) {
             return String(value).replace(/[&<>"']/g, char => ({
-                "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#039;"
+                "&": "&", "<": "<", ">": ">", '"': """, "'": "'"
             }[char]));
         }
 
@@ -572,8 +592,8 @@
         }
 
         function setSelectOptions(select, options, selectedValue, emptyLabel) {
-            select.innerHTML = `<option value="">${escapeHtml(emptyLabel)}</option>` + options.map(option =>
-                `<option value="${escapeHtml(option.value)}">${escapeHtml(option.label)}</option>`
+            select.innerHTML = <option value="">${escapeHtml(emptyLabel)}</option> + options.map(option =>
+                <option value="${escapeHtml(option.value)}">${escapeHtml(option.label)}</option>
             ).join("");
             if (options.some(option => String(option.value) === String(selectedValue))) {
                 select.value = selectedValue;
@@ -583,17 +603,19 @@
         function saveAccounts() {
             localStorage.setItem(AUTH_ACCOUNTS_KEY, JSON.stringify(accounts));
         }
-
         function switchTab(tabName) {
             document.querySelectorAll(".tab-panel").forEach(panel => panel.classList.add("hidden"));
-            document.getElementById("tab-" + tabName).classList.remove("hidden");
+            const targetPanel = document.getElementById("tab-" + tabName);
+            if (targetPanel) targetPanel.classList.remove("hidden");
             document.querySelectorAll(".tab-btn").forEach(button => {
                 button.classList.remove("bg-white", "text-blue-700", "shadow");
                 button.classList.add("text-white");
             });
             const active = document.querySelector('[data-tab="' + tabName + '"]');
-            active.classList.add("bg-white", "text-blue-700", "shadow");
-            active.classList.remove("text-white");
+            if (active) {
+                active.classList.add("bg-white", "text-blue-700", "shadow");
+                active.classList.remove("text-white");
+            }
         }
 
         document.querySelectorAll(".tab-btn").forEach(button => {
@@ -636,7 +658,7 @@
                 existing.email = email;
                 existing.role = role;
                 if (password) existing.password = password;
-                const session = JSON.parse(localStorage.getItem(AUTH_SESSION_KEY) || "null");
+                const session = safeLoadJson(AUTH_SESSION_KEY, null);
                 if (session && session.email.toLowerCase() === oldEmail.toLowerCase()) {
                     localStorage.setItem(AUTH_SESSION_KEY, JSON.stringify({ name, email, role }));
                 }
@@ -645,6 +667,7 @@
             }
             saveAccounts();
             resetStaffForm();
+            updateUserBanner();
             render();
         });
 
@@ -666,9 +689,9 @@
                 document.getElementById("staff-submit").textContent = "Save Staff";
                 document.getElementById("staff-cancel").classList.remove("hidden");
             } else if (button.dataset.action === "delete-staff") {
-                const session = JSON.parse(localStorage.getItem(AUTH_SESSION_KEY) || "null");
+                const session = safeLoadJson(AUTH_SESSION_KEY, null);
                 if (session && session.email.toLowerCase() === account.email.toLowerCase()) return;
-                if (!window.confirm(`Remove staff account for ${account.name}?`)) return;
+                if (!window.confirm(Remove staff account for ${account.name}?)) return;
                 accounts = accounts.filter(item => item !== account);
                 saveAccounts();
                 resetStaffForm();
@@ -683,10 +706,11 @@
             if (!account) return;
             account.role = select.value;
             saveAccounts();
-            const session = JSON.parse(localStorage.getItem(AUTH_SESSION_KEY) || "null");
+            const session = safeLoadJson(AUTH_SESSION_KEY, null);
             if (session && session.email.toLowerCase() === account.email.toLowerCase()) {
                 session.role = account.role;
                 localStorage.setItem(AUTH_SESSION_KEY, JSON.stringify(session));
+                updateUserBanner();
             }
         });
 
@@ -722,7 +746,6 @@
             resetAppointmentForm();
             persistModuleData();
         });
-
         document.getElementById("appointment-cancel-edit").addEventListener("click", resetAppointmentForm);
         document.getElementById("appointment-table").addEventListener("click", event => {
             const button = event.target.closest("button[data-action]");
@@ -785,7 +808,7 @@
             const medicine = medicines.find(item => item.id === button.dataset.id);
             if (!medicine) return;
             if (button.dataset.action === "edit-medicine") {
-                document.getElementById("medicine-edit-id").value = medicine.id;
+             document.getElementById("medicine-edit-id").value = medicine.id;
                 document.getElementById("medicine-name").value = medicine.name;
                 document.getElementById("medicine-quantity").value = medicine.quantity;
                 document.getElementById("medicine-price").value = medicine.price;
@@ -793,7 +816,7 @@
                 document.getElementById("medicine-submit").textContent = "Save Medicine";
                 document.getElementById("medicine-cancel-edit").classList.remove("hidden");
             } else if (button.dataset.action === "delete-medicine") {
-                if (!window.confirm(`Remove ${medicine.name} from inventory?`)) return;
+                if (!window.confirm(Remove ${medicine.name} from inventory?)) return;
                 medicines = medicines.filter(item => item !== medicine);
                 resetMedicineForm();
                 persistModuleData();
@@ -810,8 +833,8 @@
                 message.textContent = "Register a patient and add medicine stock before dispensing.";
                 return;
             }
-            if (!Number.isInteger(quantity) || quantity < 1 || quantity > medicine.quantity) {
-                message.textContent = `Enter a quantity from 1 to ${medicine.quantity}.`;
+            if (!Number.isInteger(quantity)  quantity < 1  quantity > medicine.quantity) {
+                message.textContent = Enter a quantity from 1 to ${medicine.quantity}.;
                 return;
             }
             medicine.quantity -= quantity;
@@ -819,7 +842,7 @@
                 id: createId(),
                 patientId: patient.id,
                 patient: patient.name,
-                description: `${medicine.name} x ${quantity}`,
+                description: ${medicine.name} x ${quantity},
                 amount: medicine.price * quantity,
                 paid: false
             });
@@ -861,7 +884,7 @@
         function resetDepartmentForm() {
             document.getElementById("department-form").reset();
             document.getElementById("department-edit-index").value = "";
-            document.getElementById("department-form-title").textContent = "Add Department";
+           document.getElementById("department-form-title").textContent = "Add Department";
             document.getElementById("department-submit").textContent = "Add Department";
             document.getElementById("department-cancel-edit").classList.add("hidden");
             document.getElementById("department-message").textContent = "";
@@ -908,7 +931,7 @@
                     document.getElementById("department-message").textContent = "This department has appointment records and cannot be removed.";
                     return;
                 }
-                if (!window.confirm(`Remove ${department}?`)) return;
+                if (!window.confirm(Remove ${department}?)) return;
                 departments.splice(index, 1);
                 resetDepartmentForm();
                 persistModuleData();
@@ -926,7 +949,7 @@
                 : '<i class="fa-solid fa-file-lines mr-2"></i> Blank Template';
         });
         document.getElementById("blank-report-print").addEventListener("click", () => {
-            document.body.classList.add("printing-blank-report");
+          document.body.classList.add("printing-blank-report");
             window.addEventListener("afterprint", () => {
                 document.body.classList.remove("printing-blank-report");
             }, { once: true });
@@ -991,7 +1014,7 @@
                 String(patient.phone || "").toLowerCase().includes(query)
             );
             document.getElementById("patient-directory-table").innerHTML = matchingPatients.length
-                ? matchingPatients.map(patient => `
+                ? matchingPatients.map(patient => 
                     <tr class="border-t">
                         <td class="p-3 font-bold">${String(patient.number).padStart(3, "0")}</td>
                         <td class="p-3">${escapeHtml(patient.name)}</td>
@@ -999,34 +1022,34 @@
                         <td class="p-3">${escapeHtml(patient.phone || "-")}</td>
                         <td class="p-3">${escapeHtml(patient.status)}</td>
                         <td class="p-3"><button data-action="edit-patient" data-id="${escapeHtml(patient.id)}" class="text-blue-700 hover:underline">Edit</button></td>
-                    </tr>`).join("")
+                    </tr>).join("")
                 : '<tr><td colspan="6" class="p-6 text-center text-slate-500">No matching patients.</td></tr>';
         }
 
         function getMatchingMedicalReportPatients() {
             const query = document.getElementById("report-search").value.trim().toLowerCase();
             return patients.filter(patient =>
-                String(patient.name || "").toLowerCase().includes(query) ||
+                String(patient.name  "").toLowerCase().includes(query) 
                 String(patient.number).includes(query) ||
-                String(patient.symptoms || "").toLowerCase().includes(query) ||
-                String(patient.diagnosis || "").toLowerCase().includes(query) ||
-                String(patient.treatment || "").toLowerCase().includes(query) ||
-                String(patient.prescription || "").toLowerCase().includes(query) ||
-                String(patient.labRequest || "").toLowerCase().includes(query) ||
+                String(patient.symptoms  "").toLowerCase().includes(query) 
+                String(patient.diagnosis  "").toLowerCase().includes(query) 
+                String(patient.treatment  "").toLowerCase().includes(query) 
+                String(patient.prescription  "").toLowerCase().includes(query) 
+                String(patient.labRequest  "").toLowerCase().includes(query) 
                 String(patient.labResult || "").toLowerCase().includes(query)
             );
         }
 
         function getMedicalReportStatus(patient) {
             const statusLabels = { waiting: "Waiting", doctor: "Doctor", lab: "Laboratory", completed: "Completed" };
-            return statusLabels[patient.status] || String(patient.status || "");
+            return statusLabels[patient.status]  String(patient.status  "");
         }
 
         function renderIndividualMedicalReport() {
             const select = document.getElementById("patient-report-select");
             const selectedPatientId = select.value;
             select.innerHTML = '<option value="">Select a patient</option>' + patients.map(patient =>
-                `<option value="${escapeHtml(patient.id)}">${String(patient.number).padStart(3, "0")} - ${escapeHtml(patient.name)}</option>`
+                <option value="${escapeHtml(patient.id)}">${String(patient.number).padStart(3, "0")} - ${escapeHtml(patient.name)}</option>
             ).join("");
             select.value = patients.some(patient => String(patient.id) === selectedPatientId) ? selectedPatientId : "";
 
@@ -1049,7 +1072,7 @@
             report.innerHTML = `
                 <div class="border-b pb-5 mb-6">
                     <p class="text-sm uppercase tracking-wide text-blue-700 font-semibold">Hospital Health</p>
-                    <h2 class="text-2xl font-bold mt-1">Individual Medical Report</h2>
+                <h2 class="text-2xl font-bold mt-1">Individual Medical Report</h2>
                     <p class="text-sm text-slate-500 mt-2">Generated ${escapeHtml(new Date().toLocaleString())}</p>
                 </div>
                 <section class="mb-6">
@@ -1078,24 +1101,23 @@
                         <div><dt class="text-sm text-slate-500">Request</dt><dd class="border rounded-lg p-3 whitespace-pre-wrap">${escapeHtml(patient.labRequest || "Not recorded")}</dd></div>
                         <div><dt class="text-sm text-slate-500">Result</dt><dd class="border rounded-lg p-3 whitespace-pre-wrap">${escapeHtml(patient.labResult || "Not recorded")}</dd></div>
                     </dl>
-                </section>`;
+                </section>;
         }
 
         function renderMedicalReport() {
             const matchingPatients = getMatchingMedicalReportPatients();
             document.getElementById("report-table").innerHTML = matchingPatients.length
-                ? matchingPatients.map(patient => `
+                ? matchingPatients.map(patient => 
                     <tr class="border-t">
                         <td class="p-3 font-bold">${String(patient.number).padStart(3, "0")}</td>
                         <td class="p-3">${escapeHtml(patient.name)}</td>
                         <td class="p-3">${escapeHtml(patient.age)} / ${escapeHtml(patient.gender)}</td>
                         <td class="p-3">${escapeHtml(getMedicalReportStatus(patient))}</td>
                         <td class="p-3">${escapeHtml(patient.diagnosis || "-")}</td>
-                        <td class="p-3">${escapeHtml(patient.labResult || patient.labRequest || "-")}</td>
+                        <td class="p-3">${escapeHtml(patient.labResult  patient.labRequest  "-")}</td>
                     </tr>`).join("")
                 : '<tr><td colspan="6" class="p-6 text-center text-slate-500">No matching medical reports.</td></tr>';
         }
-
         function downloadMedicalReportCsv() {
             const columns = ["Number", "Name", "Age", "Gender", "Status", "Symptoms", "Diagnosis", "Treatment", "Prescription", "Lab Request", "Lab Result"];
             const rows = getMatchingMedicalReportPatients().map(patient => [
@@ -1155,11 +1177,6 @@
             save();
         }
 
-        function sendToLab(id) {
-            patients = patients.map(p => p.id === id ? { ...p, status: "lab" } : p);
-            save();
-        }
-
         function completePatient(id) {
             patients = patients.map(p => p.id === id ? { ...p, status: "completed" } : p);
             save();
@@ -1191,9 +1208,8 @@
             patients = patients.map(p => p.id === id ? { ...p, labResult: input.value.trim(), status: "doctor" } : p);
             save();
         }
-
         function patientCard(patient, actions) {
-            return `
+            return 
                 <article class="border border-slate-200 rounded-xl p-4 bg-slate-50">
                     <div class="flex justify-between items-start gap-3">
                         <div>
@@ -1203,7 +1219,7 @@
                         </div>
                         ${actions}
                     </div>
-                </article>`;
+                </article>;
         }
 
         function render() {
@@ -1213,16 +1229,16 @@
 
             document.getElementById("waiting-count").textContent = waiting.length;
             document.getElementById("waiting-list").innerHTML = waiting.length
-                ? waiting.map(p => patientCard(p, `<button onclick="callToDoctor('${p.id}')" class="bg-green-600 hover:bg-green-700 text-white px-3 py-2 rounded-lg text-sm font-bold">Call</button>`)).join("")
+                ? waiting.map(p => patientCard(p, <button onclick="callToDoctor('${p.id}')" class="bg-green-600 hover:bg-green-700 text-white px-3 py-2 rounded-lg text-sm font-bold">Call</button>)).join("")
                 : '<p class="text-slate-500 text-center py-8">No patient is waiting.</p>';
 
             document.getElementById("doctor-list").innerHTML = waiting.length
-                ? waiting.map(p => patientCard(p, `<button onclick="callToDoctor('${p.id}')" class="bg-blue-600 text-white px-3 py-2 rounded-lg text-sm">Call to Doctor</button>`)).join("")
+                ? waiting.map(p => patientCard(p, <button onclick="callToDoctor('${p.id}')" class="bg-blue-600 text-white px-3 py-2 rounded-lg text-sm">Call to Doctor</button>)).join("")
                 : '<p class="text-slate-500 text-center py-8">No patients in the queue.</p>';
 
             const doctorCurrent = doctor[0];
             document.getElementById("doctor-current").innerHTML = doctorCurrent
-                ? patientCard(doctorCurrent, `<button onclick="completePatient('${doctorCurrent.id}')" class="bg-red-600 text-white px-3 py-2 rounded-lg text-sm">Complete</button>`) +
+                ? patientCard(doctorCurrent, <button onclick="completePatient('${doctorCurrent.id}')" class="bg-red-600 text-white px-3 py-2 rounded-lg text-sm">Complete</button>) +
                   `<div class="mt-4 space-y-3">
                    <label class="block text-sm font-medium" for="symptoms-${doctorCurrent.id}">Symptoms</label>
                    <textarea id="symptoms-${doctorCurrent.id}" class="w-full border rounded-lg p-3" rows="2">${escapeHtml(doctorCurrent.symptoms || "")}</textarea>
@@ -1234,9 +1250,9 @@
                    <textarea id="prescription-${doctorCurrent.id}" class="w-full border rounded-lg p-3" rows="2">${escapeHtml(doctorCurrent.prescription || "")}</textarea>
                    <button onclick="saveClinicalNotes('${doctorCurrent.id}')" class="bg-blue-600 text-white px-4 py-2 rounded-lg">Save Clinical Notes</button>
                     <label class="block text-sm font-medium" for="lab-request-${doctorCurrent.id}">Laboratory Request</label>
-                    <input id="lab-request-${doctorCurrent.id}" class="w-full border rounded-lg p-3" value="${escapeHtml(doctorCurrent.labRequest)}" placeholder="Example: CBC, Blood sugar">
+                    <input id="lab-request-${doctorCurrent.id}" class="w-full border rounded-lg p-3" value="${escapeHtml(doctorCurrent.labRequest || "")}" placeholder="Example: CBC, Blood sugar">
                     <button onclick="saveLabRequest('${doctorCurrent.id}')" class="bg-purple-600 text-white px-4 py-2 rounded-lg">Send to Lab</button>
-                   </div>`
+                   </div>
                 : '<p class="text-slate-500 text-center py-12">No patient is in the doctor room.</p>';
 
             document.getElementById("lab-list").innerHTML = lab.length
@@ -1246,12 +1262,12 @@
             const labCurrent = lab[0];
             document.getElementById("lab-current").innerHTML = labCurrent
                 ? patientCard(labCurrent, "") +
-                  `<div class="mt-4 space-y-3">
+                  <div class="mt-4 space-y-3">
                     <p class="text-sm text-slate-600">Request: ${escapeHtml(labCurrent.labRequest || "No request provided")}</p>
                     <label class="block text-sm font-medium" for="lab-result-${labCurrent.id}">Laboratory Result</label>
-                    <textarea id="lab-result-${labCurrent.id}" class="w-full border rounded-lg p-3" rows="4">${escapeHtml(labCurrent.labResult)}</textarea>
+                    <textarea id="lab-result-${labCurrent.id}" class="w-full border rounded-lg p-3" rows="4">${escapeHtml(labCurrent.labResult || "")}</textarea>
                     <button onclick="saveLabResult('${labCurrent.id}')" class="bg-green-600 text-white px-4 py-2 rounded-lg">Send Back to Doctor</button>
-                   </div>`
+                   </div>
                 : '<p class="text-slate-500 text-center py-12">No patient is in the laboratory.</p>';
 
             document.getElementById("tv-current").textContent = doctorCurrent
@@ -1275,28 +1291,28 @@
             document.getElementById("admin-patient-count").textContent = patients.length;
             document.getElementById("admin-appointment-count").textContent = appointments.length;
             document.getElementById("admin-department-count").textContent = departments.length;
-            const session = JSON.parse(localStorage.getItem(AUTH_SESSION_KEY) || "null");
+            const session = safeLoadJson(AUTH_SESSION_KEY, null);
             document.getElementById("admin-staff-table").innerHTML = accounts.length
                 ? accounts.map(account => {
                     const isCurrent = session && session.email.toLowerCase() === account.email.toLowerCase();
                     const roleOptions = ["Reception", "Doctor", "Laboratory", "Administrator"].map(role =>
-                        `<option${role === account.role ? " selected" : ""}>${role}</option>`
+                        <option${role === account.role ? " selected" : ""}>${role}</option>
                     ).join("");
-                    return `<tr class="border-t">
+                    return <tr class="border-t">
                         <td class="p-3">${escapeHtml(account.name)}</td>
                         <td class="p-3">${escapeHtml(account.email)}</td>
                         <td class="p-3"><select data-email="${escapeHtml(account.email)}" class="border rounded px-2 py-1">${roleOptions}</select></td>
                         <td class="p-3 whitespace-nowrap">
-                            <button data-action="edit-staff" data-email="${escapeHtml(account.email)}" class="text-blue-700 hover:underline mr-2">Edit</button>
+                        <button data-action="edit-staff" data-email="${escapeHtml(account.email)}" class="text-blue-700 hover:underline mr-2">Edit</button>
                             <button data-action="delete-staff" data-email="${escapeHtml(account.email)}" class="text-red-700 hover:underline"${isCurrent ? " disabled title=\"You cannot remove your active account\"" : ""}>Remove</button>
                         </td>
-                    </tr>`;
+                    </tr>;
                 }).join("")
                 : '<tr><td colspan="4" class="p-6 text-center text-slate-500">No staff accounts registered.</td></tr>';
 
             const patientOptions = patients.map(patient => ({
                 value: patient.id,
-                label: `${String(patient.number).padStart(3, "0")} - ${patient.name}`
+                label: ${String(patient.number).padStart(3, "0")} - ${patient.name}
             }));
             ["appointment-patient", "bill-patient", "dispense-patient"].forEach(id => {
                 const select = document.getElementById(id);
@@ -1314,34 +1330,34 @@
                 dispenseMedicine,
                 medicines.filter(medicine => medicine.quantity > 0).map(medicine => ({
                     value: medicine.id,
-                    label: `${medicine.name} (${medicine.quantity} in stock)`
+                    label: ${medicine.name} (${medicine.quantity} in stock)
                 })),
                 dispenseMedicine.value,
                 "Select available medicine"
             );
 
             document.getElementById("appointment-table").innerHTML = appointments.length
-                ? appointments.map(appointment => `<tr class="border-t">
+                ? appointments.map(appointment => <tr class="border-t">
                     <td class="p-3">${escapeHtml(patientName(appointment))}</td>
                     <td class="p-3">${escapeHtml(new Date(appointment.date).toLocaleString())}<p class="text-sm text-slate-500">${escapeHtml(appointment.notes || "")}</p></td>
                     <td class="p-3">${escapeHtml(appointment.department)}</td>
                     <td class="p-3">${escapeHtml(appointment.status)}</td>
                     <td class="p-3 whitespace-nowrap">
-                        ${appointment.status === "Scheduled" ? `<button data-action="edit-appointment" data-id="${escapeHtml(appointment.id)}" class="text-blue-700 hover:underline mr-2">Edit</button><button data-action="complete-appointment" data-id="${escapeHtml(appointment.id)}" class="text-green-700 hover:underline mr-2">Complete</button><button data-action="cancel-appointment" data-id="${escapeHtml(appointment.id)}" class="text-orange-700 hover:underline mr-2">Cancel</button>` : ""}
+                        ${appointment.status === "Scheduled" ? <button data-action="edit-appointment" data-id="${escapeHtml(appointment.id)}" class="text-blue-700 hover:underline mr-2">Edit</button><button data-action="complete-appointment" data-id="${escapeHtml(appointment.id)}" class="text-green-700 hover:underline mr-2">Complete</button><button data-action="cancel-appointment" data-id="${escapeHtml(appointment.id)}" class="text-orange-700 hover:underline mr-2">Cancel</button> : ""}
                         <button data-action="delete-appointment" data-id="${escapeHtml(appointment.id)}" class="text-red-700 hover:underline">Delete</button>
                     </td>
-                </tr>`).join("")
+                </tr>).join("")
                 : '<tr><td colspan="5" class="p-6 text-center text-slate-500">No appointments scheduled.</td></tr>';
 
             document.getElementById("pharmacy-item-count").textContent = medicines.length;
             document.getElementById("pharmacy-units-count").textContent = medicines.reduce((total, medicine) => total + Number(medicine.quantity || 0), 0);
             document.getElementById("medicine-table").innerHTML = medicines.length
-                ? medicines.map(medicine => `<tr class="border-t">
+                ? medicines.map(medicine => <tr class="border-t">
                     <td class="p-3">${escapeHtml(medicine.name)}</td>
                     <td class="p-3">${medicine.quantity}</td>
                     <td class="p-3">${formatAmount(medicine.price)}</td>
                     <td class="p-3 whitespace-nowrap"><button data-action="edit-medicine" data-id="${escapeHtml(medicine.id)}" class="text-blue-700 hover:underline mr-2">Edit</button><button data-action="delete-medicine" data-id="${escapeHtml(medicine.id)}" class="text-red-700 hover:underline">Remove</button></td>
-                </tr>`).join("")
+                </tr>).join("")
                 : '<tr><td colspan="4" class="p-6 text-center text-slate-500">No medicine stock recorded.</td></tr>';
 
             const totalBilled = bills.reduce((total, bill) => total + Number(bill.amount || 0), 0);
@@ -1350,23 +1366,23 @@
             document.getElementById("billing-paid").textContent = formatAmount(totalPaid);
             document.getElementById("billing-outstanding").textContent = formatAmount(totalBilled - totalPaid);
             document.getElementById("bill-table").innerHTML = bills.length
-                ? bills.map(bill => `<tr class="border-t">
+                ? bills.map(bill => <tr class="border-t">
                     <td class="p-3">${escapeHtml(patientName(bill))}</td>
                     <td class="p-3">${escapeHtml(bill.description)}</td>
                     <td class="p-3">${formatAmount(bill.amount)}</td>
                     <td class="p-3">${bill.paid ? "Paid" : "Unpaid"}</td>
                     <td class="p-3 whitespace-nowrap"><button data-action="toggle-bill" data-id="${escapeHtml(bill.id)}" class="text-blue-700 hover:underline mr-2">${bill.paid ? "Mark unpaid" : "Mark paid"}</button><button data-action="delete-bill" data-id="${escapeHtml(bill.id)}" class="text-red-700 hover:underline">Delete</button></td>
-                </tr>`).join("")
+                </tr>).join("")
                 : '<tr><td colspan="5" class="p-6 text-center text-slate-500">No bills created.</td></tr>';
 
             document.getElementById("department-table").innerHTML = departments.length
                 ? departments.map((department, index) => {
                     const appointmentCount = appointments.filter(appointment => appointment.department === department).length;
-                    return `<tr class="border-t">
+                    return <tr class="border-t">
                     <td class="p-3">${escapeHtml(department)}</td>
                     <td class="p-3">${appointmentCount}</td>
                     <td class="p-3 whitespace-nowrap"><button data-action="edit-department" data-index="${index}" class="text-blue-700 hover:underline mr-2">Edit</button><button data-action="delete-department" data-index="${index}" class="text-red-700 hover:underline"${appointmentCount ? " disabled title=\"Department has appointments\"" : ""}>Remove</button></td>
-                </tr>`;
+                </tr>;
                 }).join("")
                 : '<tr><td colspan="3" class="p-6 text-center text-slate-500">No departments available.</td></tr>';
 
@@ -1379,3 +1395,5 @@
     </script>
 </body>
 </html>
+``[cite: 2]
+            
