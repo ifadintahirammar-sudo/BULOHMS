@@ -3,9 +3,24 @@ import { SUPABASE_URL, SUPABASE_ANON_KEY } from "../../config.js";
 
 const PROFILE_TABLE = "hospital_user_profiles";
 const LOCATION_TABLE = "patient_locations";
+const PATIENT_TABLE = "hospital_patients";
 const AUTH_SESSION_KEY = "hospitalCurrentUser";
-const STAFF_ROLES = new Set(["Reception", "Doctor", "Laboratory", "Administrator"]);
+const STAFF_ROLES = new Set(["Reception", "Doctor", "Laboratory", "Pharmacy", "Administrator"]);
 const LOCATION_UPDATE_INTERVAL_MS = 15000;
+const PATIENT_FIELDS = "id, patient_number, name, age, gender, phone, status, symptoms, diagnosis, treatment, prescription, lab_request, lab_result";
+const PATIENT_UPDATE_FIELDS = {
+    name: "name",
+    age: "age",
+    gender: "gender",
+    phone: "phone",
+    status: "status",
+    symptoms: "symptoms",
+    diagnosis: "diagnosis",
+    treatment: "treatment",
+    prescription: "prescription",
+    labRequest: "lab_request",
+    labResult: "lab_result"
+};
 
 const loginForm = document.getElementById("login-form");
 const registerForm = document.getElementById("register-form");
@@ -29,11 +44,119 @@ let locationConsentAt = null;
 let lastLocationUploadAt = 0;
 let hasSavedLocation = false;
 let locationChannel = null;
+let patientChannel = null;
 
 function setMessage(element, message, isSuccess) {
     element.textContent = message;
     element.classList.toggle("text-green-700", Boolean(isSuccess));
     element.classList.toggle("text-red-600", !isSuccess);
+}
+
+function setPatientSyncMessage(message, isError) {
+    const status = document.getElementById("patient-sync-status");
+    status.textContent = message;
+    status.classList.toggle("hidden", !message);
+    status.classList.toggle("bg-red-50", Boolean(isError));
+    status.classList.toggle("text-red-700", Boolean(isError));
+    status.classList.toggle("bg-green-50", Boolean(message) && !isError);
+    status.classList.toggle("text-green-700", Boolean(message) && !isError);
+}
+
+function mapSharedPatient(record) {
+    return {
+        id: record.id,
+        number: Number(record.patient_number),
+        name: record.name,
+        age: String(record.age),
+        gender: record.gender,
+        phone: record.phone || "",
+        status: record.status,
+        symptoms: record.symptoms || "",
+        diagnosis: record.diagnosis || "",
+        treatment: record.treatment || "",
+        prescription: record.prescription || "",
+        labRequest: record.lab_request || "",
+        labResult: record.lab_result || "",
+        _shared: true
+    };
+}
+
+async function createSharedPatient(patient) {
+    if (!supabase) throw new Error("Sign in as hospital staff before registering a patient.");
+    const age = Number(patient.age);
+    if (!Number.isInteger(age) || age < 0 || age > 130) {
+        throw new Error("Enter a valid patient age.");
+    }
+
+    const { data, error } = await supabase
+        .from(PATIENT_TABLE)
+        .insert({
+            name: patient.name,
+            age,
+            gender: patient.gender,
+            phone: patient.phone,
+            status: "waiting"
+        })
+        .select(PATIENT_FIELDS)
+        .single();
+
+    if (error) throw new Error(error.message);
+    return mapSharedPatient(data);
+}
+
+async function updateSharedPatient(id, updates) {
+    if (!supabase) throw new Error("Sign in as hospital staff before updating a patient.");
+    const databaseUpdates = {};
+    Object.entries(updates).forEach(([field, value]) => {
+        const databaseField = PATIENT_UPDATE_FIELDS[field];
+        if (databaseField) databaseUpdates[databaseField] = field === "age" ? Number(value) : value;
+    });
+    if (!Object.keys(databaseUpdates).length) {
+        throw new Error("No patient fields were provided for update.");
+    }
+
+    const { data, error } = await supabase
+        .from(PATIENT_TABLE)
+        .update(databaseUpdates)
+        .eq("id", id)
+        .select(PATIENT_FIELDS)
+        .single();
+
+    if (error) throw new Error(error.message);
+    return mapSharedPatient(data);
+}
+
+async function refreshSharedPatientRecords() {
+    if (!supabase || !currentProfile || !STAFF_ROLES.has(currentProfile.role)) return;
+
+    const { data, error } = await supabase
+        .from(PATIENT_TABLE)
+        .select(PATIENT_FIELDS)
+        .order("patient_number", { ascending: true });
+
+    if (error) {
+        console.error("Could not load shared patient records:", error);
+        setPatientSyncMessage(`Shared patient records could not be loaded: ${error.message}`, true);
+        return;
+    }
+
+    window.receiveSharedPatientRecords(data.map(mapSharedPatient));
+}
+
+function subscribeToPatientChanges() {
+    if (patientChannel) return;
+    patientChannel = supabase
+        .channel("hospital-shared-patient-workflow")
+        .on("postgres_changes", {
+            event: "*",
+            schema: "public",
+            table: PATIENT_TABLE
+        }, refreshSharedPatientRecords)
+        .subscribe(status => {
+            if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
+                setPatientSyncMessage("Live patient updates are unavailable. Open a department tab to refresh.", true);
+            }
+        });
 }
 
 function setAuthForm(registering) {
@@ -155,6 +278,8 @@ async function renderAuthenticatedUser(session) {
     patientPortal.classList.add("hidden");
     window.openApp();
     window.render();
+    await refreshSharedPatientRecords();
+    subscribeToPatientChanges();
     subscribeToLocationChanges();
 }
 
@@ -237,16 +362,19 @@ async function refreshRegisteredPatients() {
     const status = document.getElementById("registered-patient-status");
     const table = document.getElementById("registered-patient-table");
     status.textContent = "Loading online patient registrations...";
+
     try {
         const { data, error } = await supabase
             .from(PROFILE_TABLE)
             .select("user_id, full_name, created_at")
             .eq("role", "Patient")
             .order("created_at", { ascending: false });
+
         if (error) {
             setMessage(status, `Could not load patient registrations: ${error.message}`, false);
             return;
         }
+
         table.replaceChildren();
         if (!data.length) {
             const emptyRow = document.createElement("tr");
@@ -260,20 +388,27 @@ async function refreshRegisteredPatients() {
             data.forEach(profile => {
                 const row = document.createElement("tr");
                 row.className = "border-t";
+
                 const nameCell = document.createElement("td");
                 nameCell.className = "p-3";
                 nameCell.textContent = profile.full_name || "Unnamed patient";
+
                 const dateCell = document.createElement("td");
                 dateCell.className = "p-3";
                 const createdAt = new Date(profile.created_at);
-                dateCell.textContent = Number.isNaN(createdAt.getTime()) ? "Date unavailable" : createdAt.toLocaleString();
+                dateCell.textContent = Number.isNaN(createdAt.getTime())
+                    ? "Date unavailable"
+                    : createdAt.toLocaleString();
+
                 const referenceCell = document.createElement("td");
                 referenceCell.className = "p-3 font-mono text-sm";
                 referenceCell.textContent = profile.user_id.slice(0, 8);
+
                 row.append(nameCell, dateCell, referenceCell);
                 table.appendChild(row);
             });
         }
+
         status.textContent = `${data.length} online patient account${data.length === 1 ? "" : "s"} found.`;
     } catch (error) {
         console.error("Could not load online patient registrations:", error);
@@ -427,6 +562,10 @@ async function signOut() {
         await supabase.removeChannel(locationChannel);
         locationChannel = null;
     }
+    if (patientChannel) {
+        await supabase.removeChannel(patientChannel);
+        patientChannel = null;
+    }
     window.openAuth();
     if (locationCleanupFailed) {
         setMessage(loginMessage, "You are signed out, but the previous location could not be removed. Contact hospital staff.", false);
@@ -512,6 +651,14 @@ document.getElementById("refresh-locations").addEventListener("click", refreshSt
 document.querySelector('[data-tab="locations"]').addEventListener("click", refreshStaffLocations);
 document.getElementById("refresh-registered-patients").addEventListener("click", refreshRegisteredPatients);
 document.querySelector('[data-tab="patients"]').addEventListener("click", refreshRegisteredPatients);
+["reception", "doctor", "lab", "pharmacy"].forEach(tabName => {
+    document.querySelector(`[data-tab="${tabName}"]`).addEventListener("click", refreshSharedPatientRecords);
+});
+
+window.hospitalPatientApi = {
+    create: createSharedPatient,
+    update: updateSharedPatient
+};
 
 if (validateConfiguration()) {
     supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
