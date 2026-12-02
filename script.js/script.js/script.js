@@ -232,6 +232,55 @@ async function refreshStaffLocations() {
     }
 }
 
+async function refreshRegisteredPatients() {
+    if (!currentProfile || !STAFF_ROLES.has(currentProfile.role)) return;
+    const status = document.getElementById("registered-patient-status");
+    const table = document.getElementById("registered-patient-table");
+    status.textContent = "Loading online patient registrations...";
+    try {
+        const { data, error } = await supabase
+            .from(PROFILE_TABLE)
+            .select("user_id, full_name, created_at")
+            .eq("role", "Patient")
+            .order("created_at", { ascending: false });
+        if (error) {
+            setMessage(status, `Could not load patient registrations: ${error.message}`, false);
+            return;
+        }
+        table.replaceChildren();
+        if (!data.length) {
+            const emptyRow = document.createElement("tr");
+            const emptyCell = document.createElement("td");
+            emptyCell.colSpan = 3;
+            emptyCell.className = "p-4 text-center text-slate-500";
+            emptyCell.textContent = "No online patient registrations found.";
+            emptyRow.appendChild(emptyCell);
+            table.appendChild(emptyRow);
+        } else {
+            data.forEach(profile => {
+                const row = document.createElement("tr");
+                row.className = "border-t";
+                const nameCell = document.createElement("td");
+                nameCell.className = "p-3";
+                nameCell.textContent = profile.full_name || "Unnamed patient";
+                const dateCell = document.createElement("td");
+                dateCell.className = "p-3";
+                const createdAt = new Date(profile.created_at);
+                dateCell.textContent = Number.isNaN(createdAt.getTime()) ? "Date unavailable" : createdAt.toLocaleString();
+                const referenceCell = document.createElement("td");
+                referenceCell.className = "p-3 font-mono text-sm";
+                referenceCell.textContent = profile.user_id.slice(0, 8);
+                row.append(nameCell, dateCell, referenceCell);
+                table.appendChild(row);
+            });
+        }
+        status.textContent = `${data.length} online patient account${data.length === 1 ? "" : "s"} found.`;
+    } catch (error) {
+        console.error("Could not load online patient registrations:", error);
+        setMessage(status, "Could not load patient registrations. Check your connection and staff permissions.", false);
+    }
+}
+
 function subscribeToLocationChanges() {
     if (locationChannel) return;
     locationChannel = supabase
@@ -461,6 +510,8 @@ startLocationButton.addEventListener("click", startLocationSharing);
 stopLocationButton.addEventListener("click", stopLocationSharing);
 document.getElementById("refresh-locations").addEventListener("click", refreshStaffLocations);
 document.querySelector('[data-tab="locations"]').addEventListener("click", refreshStaffLocations);
+document.getElementById("refresh-registered-patients").addEventListener("click", refreshRegisteredPatients);
+document.querySelector('[data-tab="patients"]').addEventListener("click", refreshRegisteredPatients);
 
 if (validateConfiguration()) {
     supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
