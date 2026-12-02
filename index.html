@@ -142,6 +142,7 @@
     </header>
 
     <main class="max-w-7xl mx-auto p-4 md:p-6">
+        <p id="patient-sync-status" class="hidden mb-4 rounded-lg p-3 text-sm" role="status" aria-live="polite"></p>
         <section id="tab-reception" class="tab-panel grid lg:grid-cols-3 gap-6">
             <form id="patient-form" class="bg-white p-6 rounded-xl shadow border border-slate-200 space-y-4">
                 <h2 class="text-xl font-bold text-blue-700"><i class="fa-solid fa-pen-to-square mr-2"></i>Patient Registration</h2>
@@ -205,7 +206,7 @@
             <div class="bg-slate-900 text-white rounded-2xl p-8 text-center min-h-[420px] flex flex-col justify-center">
                 <p class="text-blue-300 text-xl mb-4">Now Serving</p>
                 <div id="tv-current" class="text-5xl font-bold mb-8">No patient currently</div>
-                <div class="grid md:grid-cols-2 gap-6">
+                <div class="grid md:grid-cols-3 gap-6">
                     <div class="bg-slate-800 rounded-xl p-5">
                         <p class="text-slate-300 mb-2">Doctor</p>
                         <div id="tv-doctor" class="text-3xl font-bold">-</div>
@@ -213,6 +214,10 @@
                     <div class="bg-slate-800 rounded-xl p-5">
                         <p class="text-slate-300 mb-2">Laboratory</p>
                         <div id="tv-lab" class="text-3xl font-bold">-</div>
+                    </div>
+                    <div class="bg-slate-800 rounded-xl p-5">
+                        <p class="text-slate-300 mb-2">Pharmacy</p>
+                        <div id="tv-pharmacy" class="text-3xl font-bold">-</div>
                     </div>
                 </div>
             </div>
@@ -299,10 +304,11 @@
                     </div>
                 </section>
             </article>
-            <div class="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+            <div class="grid grid-cols-2 lg:grid-cols-5 gap-4 mb-6">
                 <div class="bg-white rounded-xl border p-5"><p class="text-slate-500">Waiting</p><p id="report-waiting" class="text-3xl font-bold text-yellow-600">0</p></div>
                 <div class="bg-white rounded-xl border p-5"><p class="text-slate-500">Doctor</p><p id="report-doctor" class="text-3xl font-bold text-blue-600">0</p></div>
                 <div class="bg-white rounded-xl border p-5"><p class="text-slate-500">Laboratory</p><p id="report-lab" class="text-3xl font-bold text-purple-600">0</p></div>
+                <div class="bg-white rounded-xl border p-5"><p class="text-slate-500">Pharmacy</p><p id="report-pharmacy" class="text-3xl font-bold text-emerald-600">0</p></div>
                 <div class="bg-white rounded-xl border p-5"><p class="text-slate-500">Completed</p><p id="report-completed" class="text-3xl font-bold text-green-600">0</p></div>
             </div>
 
@@ -344,7 +350,7 @@
                     <div><label class="block text-sm font-medium mb-1" for="staff-name">Full name</label><input id="staff-name" required class="w-full border rounded-lg px-3 py-2"></div>
                     <div><label class="block text-sm font-medium mb-1" for="staff-email">Email</label><input id="staff-email" type="email" required class="w-full border rounded-lg px-3 py-2"></div>
                     <div><label class="block text-sm font-medium mb-1" for="staff-password">Password</label><input id="staff-password" type="password" minlength="6" class="w-full border rounded-lg px-3 py-2" placeholder="Required for new accounts"></div>
-                    <div><label class="block text-sm font-medium mb-1" for="staff-role">Role</label><select id="staff-role" class="w-full border rounded-lg px-3 py-2"><option>Reception</option><option>Doctor</option><option>Laboratory</option><option>Administrator</option></select></div>
+                    <div><label class="block text-sm font-medium mb-1" for="staff-role">Role</label><select id="staff-role" class="w-full border rounded-lg px-3 py-2"><option>Reception</option><option>Doctor</option><option>Laboratory</option><option>Pharmacy</option><option>Administrator</option></select></div>
                     <p id="staff-message" class="text-sm text-red-600" role="status"></p>
                     <div class="flex gap-2"><button id="staff-submit" class="flex-1 bg-blue-600 hover:bg-blue-700 text-white py-3 rounded-lg font-bold" type="submit">Add Staff</button><button id="staff-cancel" class="hidden border px-4 py-3 rounded-lg" type="button">Cancel</button></div>
                 </form>
@@ -403,6 +409,11 @@
                 <h2 class="text-xl font-bold text-blue-700 mb-4">Pharmacy Inventory</h2>
                 <table class="w-full text-left"><thead class="bg-slate-100"><tr><th class="p-3">Medicine</th><th class="p-3">Quantity</th><th class="p-3">Unit price</th><th class="p-3">Actions</th></tr></thead><tbody id="medicine-table"></tbody></table>
             </div>
+            <div class="bg-white p-6 rounded-xl shadow border">
+                <h2 class="text-xl font-bold text-blue-700 mb-2">Pharmacy Patient Queue</h2>
+                <p class="text-sm text-slate-500 mb-4">Patients sent by Doctor or Laboratory. After dispensing, send them to Doctor or Laboratory as needed.</p>
+                <div id="pharmacy-queue" class="space-y-3"></div>
+            </div>
         </section>
 
         <section id="tab-billing" class="tab-panel hidden space-y-6">
@@ -444,7 +455,18 @@
                     <div><h2 class="text-2xl font-bold text-blue-700">Patient Directory</h2><p class="text-slate-500">Registered patient records</p></div>
                     <input id="patient-search" type="search" class="border rounded-lg px-3 py-2" placeholder="Search name or number">
                 </div>
-                <table class="w-full text-left"><thead class="bg-slate-100"><tr><th class="p-3">Number</th><th class="p-3">Name</th><th class="p-3">Age/Gender</th><th class="p-3">Phone</th><th class="p-3">Status</th><th class="p-3">Action</th></tr></thead><tbody id="patient-directory-table"></tbody></table></div><div class="lg:col-span-3 bg-white p-6 rounded-xl shadow border overflow-x-auto"><div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-4"><div><h2 class="text-xl font-bold text-blue-700">Online patient registrations</h2><p class="text-sm text-slate-500">Patient accounts registered from a phone or another device. These are separate from clinical patient records.</p></div><button id="refresh-registered-patients" type="button" class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg">Refresh</button></div><p id="registered-patient-status" class="text-sm text-slate-600 mb-3" role="status" aria-live="polite">Open this tab to load online registrations.</p><table class="w-full text-left min-w-[480px]"><thead class="bg-slate-100"><tr><th class="p-3">Patient name</th><th class="p-3">Registered</th><th class="p-3">Account reference</th></tr></thead><tbody id="registered-patient-table"><tr><td colspan="3" class="p-4 text-center text-slate-500">Online registrations will appear here.</td></tr></tbody></table>
+                <table class="w-full text-left"><thead class="bg-slate-100"><tr><th class="p-3">Number</th><th class="p-3">Name</th><th class="p-3">Age/Gender</th><th class="p-3">Phone</th><th class="p-3">Status</th><th class="p-3">Action</th></tr></thead><tbody id="patient-directory-table"></tbody></table>
+            </div>
+            <div class="lg:col-span-3 bg-white p-6 rounded-xl shadow border overflow-x-auto">
+                <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-4">
+                    <div><h2 class="text-xl font-bold text-blue-700">Online patient registrations</h2><p class="text-sm text-slate-500">Patient accounts registered from a phone or another device. These are separate from clinical patient records.</p></div>
+                    <button id="refresh-registered-patients" type="button" class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg">Refresh</button>
+                </div>
+                <p id="registered-patient-status" class="text-sm text-slate-600 mb-3" role="status" aria-live="polite">Open this tab to load online registrations.</p>
+                <table class="w-full text-left min-w-[480px]">
+                    <thead class="bg-slate-100"><tr><th class="p-3">Patient name</th><th class="p-3">Registered</th><th class="p-3">Account reference</th></tr></thead>
+                    <tbody id="registered-patient-table"><tr><td colspan="3" class="p-4 text-center text-slate-500">Online registrations will appear here.</td></tr></tbody>
+                </table>
             </div>
         </section>
 
@@ -530,6 +552,7 @@
 
         const STORAGE_KEY = "hospitalQueuePatients";
         let patients = safeLoadJson(STORAGE_KEY, []);
+        let sharedPatientIds = new Set();
         let nextNumber = Math.max(0, ...patients.map(p => Number(p.number) || 0)) + 1;
         const DEPARTMENTS_KEY = "hospitalDepartments";
         const APPOINTMENTS_KEY = "hospitalAppointments";
@@ -543,6 +566,37 @@
         function save() {
             localStorage.setItem(STORAGE_KEY, JSON.stringify(patients));
             render();
+        }
+
+        function setPatientSyncStatus(message, isError) {
+            const status = document.getElementById("patient-sync-status");
+            status.textContent = message;
+            status.classList.toggle("hidden", !message);
+            status.classList.toggle("bg-red-50", Boolean(isError));
+            status.classList.toggle("text-red-700", Boolean(isError));
+            status.classList.toggle("bg-green-50", Boolean(message) && !isError);
+            status.classList.toggle("text-green-700", Boolean(message) && !isError);
+        }
+
+        async function updatePatientRecord(id, updates) {
+            const patient = patients.find(item => String(item.id) === String(id));
+            if (!patient) return false;
+
+            try {
+                const updatedPatient = sharedPatientIds.has(String(id))
+                    ? await window.hospitalPatientApi.update(id, updates)
+                    : { ...patient, ...updates };
+                patients = patients.map(item =>
+                    String(item.id) === String(id) ? updatedPatient : item
+                );
+                save();
+                setPatientSyncStatus("", false);
+                return true;
+            } catch (error) {
+                console.error("Could not update patient workflow:", error);
+                setPatientSyncStatus(`Patient update failed: ${error.message}`, true);
+                return false;
+            }
         }
 
         function persistModuleData() {
@@ -958,14 +1012,18 @@
             document.getElementById("patient-directory-panel").classList.remove("lg:col-span-2");
             document.getElementById("patient-directory-panel").classList.add("lg:col-span-3");
         });
-        document.getElementById("patient-edit-form").addEventListener("submit", event => {
+        document.getElementById("patient-edit-form").addEventListener("submit", async event => {
             event.preventDefault();
-            const patient = patients.find(item => item.id === document.getElementById("patient-edit-id").value);
+            const id = document.getElementById("patient-edit-id").value;
+            const patient = patients.find(item => String(item.id) === String(id));
             if (!patient) return;
-            patient.name = document.getElementById("patient-edit-name").value.trim();
-            patient.age = document.getElementById("patient-edit-age").value;
-            patient.gender = document.getElementById("patient-edit-gender").value;
-            patient.phone = document.getElementById("patient-edit-phone").value.trim();
+            const updated = await updatePatientRecord(id, {
+                name: document.getElementById("patient-edit-name").value.trim(),
+                age: document.getElementById("patient-edit-age").value,
+                gender: document.getElementById("patient-edit-gender").value,
+                phone: document.getElementById("patient-edit-phone").value.trim()
+            });
+            if (!updated) return;
             document.getElementById("patient-edit-form").reset();
             document.getElementById("patient-edit-id").value = "";
             document.getElementById("patient-edit-form").classList.add("hidden");
@@ -1002,7 +1060,7 @@
                         <td class="p-3">${escapeHtml(patient.name)}</td>
                         <td class="p-3">${escapeHtml(patient.age)} / ${escapeHtml(patient.gender)}</td>
                         <td class="p-3">${escapeHtml(patient.phone || "-")}</td>
-                        <td class="p-3">${escapeHtml(patient.status)}</td>
+                        <td class="p-3">${escapeHtml(getMedicalReportStatus(patient))}</td>
                         <td class="p-3"><button data-action="edit-patient" data-id="${escapeHtml(patient.id)}" class="text-blue-700 hover:underline">Edit</button></td>
                     </tr>`).join("")
                 : '<tr><td colspan="6" class="p-6 text-center text-slate-500">No matching patients.</td></tr>';
@@ -1023,7 +1081,13 @@
         }
 
         function getMedicalReportStatus(patient) {
-            const statusLabels = { waiting: "Waiting", doctor: "Doctor", lab: "Laboratory", completed: "Completed" };
+            const statusLabels = {
+                waiting: "Waiting",
+                doctor: "Doctor",
+                lab: "Laboratory",
+                pharmacy: "Pharmacy",
+                completed: "Completed"
+            };
             return statusLabels[patient.status] || String(patient.status || "");
         }
 
@@ -1132,36 +1196,40 @@
             window.setTimeout(() => URL.revokeObjectURL(url), 0);
         }
 
-        document.getElementById("patient-form").addEventListener("submit", event => {
+        document.getElementById("patient-form").addEventListener("submit", async event => {
             event.preventDefault();
-            const patient = {
-                id: Date.now().toString(),
-                number: nextNumber++,
-                name: document.getElementById("patient-name").value.trim(),
-                age: document.getElementById("patient-age").value,
-                gender: document.getElementById("patient-gender").value,
-                phone: document.getElementById("patient-phone").value.trim(),
-                status: "waiting",
-                symptoms: "",
-                diagnosis: "",
-                treatment: "",
-                prescription: "",
-                labRequest: "",
-                labResult: ""
-            };
-            patients.push(patient);
-            event.target.reset();
-            save();
+            const form = event.currentTarget;
+            const submitButton = form.querySelector('button[type="submit"]');
+            submitButton.disabled = true;
+            try {
+                if (!window.hospitalPatientApi) {
+                    throw new Error("Shared patient service is not ready. Refresh and try again.");
+                }
+                const patient = await window.hospitalPatientApi.create({
+                    name: document.getElementById("patient-name").value.trim(),
+                    age: document.getElementById("patient-age").value,
+                    gender: document.getElementById("patient-gender").value,
+                    phone: document.getElementById("patient-phone").value.trim()
+                });
+                sharedPatientIds.add(String(patient.id));
+                patients.push(patient);
+                form.reset();
+                setPatientSyncStatus("Patient registered and shared with hospital staff.", false);
+                save();
+            } catch (error) {
+                console.error("Could not register shared patient:", error);
+                setPatientSyncStatus(`Patient registration failed: ${error.message}`, true);
+            } finally {
+                submitButton.disabled = false;
+            }
         });
 
         function callToDoctor(id) {
-            patients = patients.map(p => p.id === id ? { ...p, status: "doctor" } : p);
-            save();
+            return updatePatientRecord(id, { status: "doctor" });
         }
 
         function completePatient(id) {
-            patients = patients.map(p => p.id === id ? { ...p, status: "completed" } : p);
-            save();
+            return updatePatientRecord(id, { status: "completed" });
         }
 
         function saveClinicalNotes(id) {
@@ -1169,26 +1237,61 @@
             const diagnosis = document.getElementById("diagnosis-" + id).value.trim();
             const treatment = document.getElementById("treatment-" + id).value.trim();
             const prescription = document.getElementById("prescription-" + id).value.trim();
-            patients = patients.map(p => p.id === id ? {
-                ...p,
+            return updatePatientRecord(id, {
                 symptoms,
                 diagnosis,
                 treatment,
                 prescription
-            } : p);
-            save();
+            });
         }
 
         function saveLabRequest(id) {
-            const input = document.getElementById("lab-request-" + id);
-            patients = patients.map(p => p.id === id ? { ...p, labRequest: input.value.trim(), status: "lab" } : p);
-            save();
+            const request = document.getElementById("lab-request-" + id).value.trim();
+            if (!request) {
+                setPatientSyncStatus("Enter the laboratory request before sending the patient.", true);
+                return;
+            }
+            return updatePatientRecord(id, { labRequest: request, status: "lab" });
         }
 
         function saveLabResult(id) {
-            const input = document.getElementById("lab-result-" + id);
-            patients = patients.map(p => p.id === id ? { ...p, labResult: input.value.trim(), status: "doctor" } : p);
-            save();
+            const result = document.getElementById("lab-result-" + id).value.trim();
+            if (!result) {
+                setPatientSyncStatus("Enter the laboratory result before sending the patient back to Doctor.", true);
+                return;
+            }
+            return updatePatientRecord(id, { labResult: result, status: "doctor" });
+        }
+
+        function sendToPharmacy(id) {
+            const prescription = document.getElementById("prescription-" + id).value.trim();
+            if (!prescription) {
+                setPatientSyncStatus("Enter and save a prescription before sending the patient to Pharmacy.", true);
+                return;
+            }
+            return updatePatientRecord(id, { prescription, status: "pharmacy" });
+        }
+
+        function sendLabToPharmacy(id) {
+            const result = document.getElementById("lab-result-" + id).value.trim();
+            if (!result) {
+                setPatientSyncStatus("Enter the laboratory result before sending the patient to Pharmacy.", true);
+                return;
+            }
+            return updatePatientRecord(id, { labResult: result, status: "pharmacy" });
+        }
+
+        function sendPharmacyToDoctor(id) {
+            return updatePatientRecord(id, { status: "doctor" });
+        }
+
+        function sendPharmacyToLab(id) {
+            const request = document.getElementById("pharmacy-lab-request-" + id).value.trim();
+            if (!request) {
+                setPatientSyncStatus("Enter the laboratory request before sending the patient to Laboratory.", true);
+                return;
+            }
+            return updatePatientRecord(id, { labRequest: request, status: "lab" });
         }
         function patientCard(patient, actions) {
             return `
@@ -1208,6 +1311,7 @@
             const waiting = patients.filter(p => p.status === "waiting");
             const doctor = patients.filter(p => p.status === "doctor");
             const lab = patients.filter(p => p.status === "lab");
+            const pharmacy = patients.filter(p => p.status === "pharmacy");
 
             document.getElementById("waiting-count").textContent = waiting.length;
             document.getElementById("waiting-list").innerHTML = waiting.length
@@ -1220,7 +1324,7 @@
 
             const doctorCurrent = doctor[0];
             document.getElementById("doctor-current").innerHTML = doctorCurrent
-                ? patientCard(doctorCurrent, `<button onclick="completePatient('${doctorCurrent.id}')" class="bg-red-600 text-white px-3 py-2 rounded-lg text-sm">Complete</button>`) +
+                ? patientCard(doctorCurrent, `<div class="flex flex-col gap-2"><button onclick="completePatient('${doctorCurrent.id}')" class="bg-red-600 text-white px-3 py-2 rounded-lg text-sm">Complete</button><button onclick="sendToPharmacy('${doctorCurrent.id}')" class="bg-emerald-600 text-white px-3 py-2 rounded-lg text-sm">Send to Pharmacy</button></div>`) +
                   `<div class="mt-4 space-y-3">
                    <label class="block text-sm font-medium" for="symptoms-${doctorCurrent.id}">Symptoms</label>
                    <textarea id="symptoms-${doctorCurrent.id}" class="w-full border rounded-lg p-3" rows="2">${escapeHtml(doctorCurrent.symptoms || "")}</textarea>
@@ -1248,12 +1352,27 @@
                     <p class="text-sm text-slate-600">Request: ${escapeHtml(labCurrent.labRequest || "No request provided")}</p>
                     <label class="block text-sm font-medium" for="lab-result-${labCurrent.id}">Laboratory Result</label>
                     <textarea id="lab-result-${labCurrent.id}" class="w-full border rounded-lg p-3" rows="4">${escapeHtml(labCurrent.labResult || "")}</textarea>
-                    <button onclick="saveLabResult('${labCurrent.id}')" class="bg-green-600 text-white px-4 py-2 rounded-lg">Send Back to Doctor</button>
+                    <div class="flex flex-wrap gap-2">
+                        <button onclick="saveLabResult('${labCurrent.id}')" class="bg-green-600 text-white px-4 py-2 rounded-lg">Send Back to Doctor</button>
+                        <button onclick="sendLabToPharmacy('${labCurrent.id}')" class="bg-emerald-600 text-white px-4 py-2 rounded-lg">Send to Pharmacy</button>
+                    </div>
                    </div>`
                 : '<p class="text-slate-500 text-center py-12">No patient is in the laboratory.</p>';
 
-            document.getElementById("tv-current").textContent = doctorCurrent
-                ? String(doctorCurrent.number).padStart(3, "0") + " - " + doctorCurrent.name
+            document.getElementById("pharmacy-queue").innerHTML = pharmacy.length
+                ? pharmacy.map(patient => patientCard(patient, `<button onclick="sendPharmacyToDoctor('${patient.id}')" class="bg-blue-600 text-white px-3 py-2 rounded-lg text-sm">Send to Doctor</button>`) +
+                    `<div class="ml-4 mt-2 space-y-2 border-l-2 border-purple-200 pl-4">
+                        <p class="text-sm text-slate-600">Prescription: ${escapeHtml(patient.prescription || "Not recorded")}</p>
+                        <p class="text-sm text-slate-600">Lab result: ${escapeHtml(patient.labResult || "Not recorded")}</p>
+                        <label class="block text-sm font-medium" for="pharmacy-lab-request-${patient.id}">Laboratory request</label>
+                        <textarea id="pharmacy-lab-request-${patient.id}" class="w-full border rounded-lg p-3" rows="2">${escapeHtml(patient.labRequest || "")}</textarea>
+                        <button onclick="sendPharmacyToLab('${patient.id}')" class="bg-purple-600 text-white px-3 py-2 rounded-lg text-sm">Send to Laboratory</button>
+                    </div>`).join("")
+                : '<p class="text-slate-500 text-center py-8">No patients are waiting at Pharmacy.</p>';
+
+            const currentPatient = doctorCurrent || labCurrent || pharmacy[0];
+            document.getElementById("tv-current").textContent = currentPatient
+                ? String(currentPatient.number).padStart(3, "0") + " - " + currentPatient.name
                 : "No patient currently";
             document.getElementById("tv-doctor").textContent = doctorCurrent
                 ? String(doctorCurrent.number).padStart(3, "0") + " - " + doctorCurrent.name
@@ -1261,11 +1380,15 @@
             document.getElementById("tv-lab").textContent = labCurrent
                 ? String(labCurrent.number).padStart(3, "0") + " - " + labCurrent.name
                 : "-";
+            document.getElementById("tv-pharmacy").textContent = pharmacy[0]
+                ? String(pharmacy[0].number).padStart(3, "0") + " - " + pharmacy[0].name
+                : "-";
 
             const completed = patients.filter(p => p.status === "completed");
             document.getElementById("report-waiting").textContent = waiting.length;
             document.getElementById("report-doctor").textContent = doctor.length;
             document.getElementById("report-lab").textContent = lab.length;
+            document.getElementById("report-pharmacy").textContent = pharmacy.length;
             document.getElementById("report-completed").textContent = completed.length;
             document.getElementById("report-date").textContent = new Date().toLocaleString();
 
@@ -1277,7 +1400,7 @@
             document.getElementById("admin-staff-table").innerHTML = accounts.length
                 ? accounts.map(account => {
                     const isCurrent = session && session.email.toLowerCase() === account.email.toLowerCase();
-                    const roleOptions = ["Reception", "Doctor", "Laboratory", "Administrator"].map(role =>
+                    const roleOptions = ["Reception", "Doctor", "Laboratory", "Pharmacy", "Administrator"].map(role =>
                         `<option${role === account.role ? " selected" : ""}>${role}</option>`
                     ).join("");
                     return `<tr class="border-t">
@@ -1296,10 +1419,16 @@
                 value: patient.id,
                 label: `${String(patient.number).padStart(3, "0")} - ${patient.name}`
             }));
-            ["appointment-patient", "bill-patient", "dispense-patient"].forEach(id => {
+            ["appointment-patient", "bill-patient"].forEach(id => {
                 const select = document.getElementById(id);
                 setSelectOptions(select, patientOptions, select.value, "Select a patient");
             });
+            const pharmacyPatientOptions = patients.filter(patient => patient.status === "pharmacy").map(patient => ({
+                value: patient.id,
+                label: `${String(patient.number).padStart(3, "0")} - ${patient.name}`
+            }));
+            const dispensePatient = document.getElementById("dispense-patient");
+            setSelectOptions(dispensePatient, pharmacyPatientOptions, dispensePatient.value, "Select a patient at Pharmacy");
             const appointmentDepartment = document.getElementById("appointment-department");
             setSelectOptions(
                 appointmentDepartment,
@@ -1372,6 +1501,28 @@
             renderMedicalReport();
             renderIndividualMedicalReport();
         }
+
+        window.receiveSharedPatientRecords = sharedRecords => {
+            const localRecords = safeLoadJson(STORAGE_KEY, []);
+            const sharedRecordsById = new Map(
+                sharedRecords.map(patient => [String(patient.id), { ...patient, _shared: true }])
+            );
+            const cachedSharedRecords = localRecords.filter(patient =>
+                patient._shared && !sharedRecordsById.has(String(patient.id))
+            );
+            const localOnlyRecords = localRecords.filter(patient => !patient._shared);
+            const sharedPatients = [
+                ...cachedSharedRecords,
+                ...sharedRecordsById.values()
+            ];
+
+            sharedPatientIds = new Set(sharedPatients.map(patient => String(patient.id)));
+            patients = [...localOnlyRecords, ...sharedPatients];
+            nextNumber = Math.max(0, ...patients.map(patient => Number(patient.number) || 0)) + 1;
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(patients));
+            setPatientSyncStatus(`Shared patient records loaded: ${sharedRecords.length}.`, false);
+            render();
+        };
 
         render();
     </script>
