@@ -1281,9 +1281,7 @@
             return updatePatientRecord(id, { labResult: result, status: "pharmacy" });
         }
 
-        function sendPharmacyToDoctor(id) {
-            return updatePatientRecord(id, { status: "doctor" });
-        }
+        async function sendPharmacyToDoctor(id) { const updated = await updatePatientRecord(id, { status: "waiting" }); if (updated) setPatientSyncStatus("Patient returned from Pharmacy to the Doctor waiting queue.", false); }
 
         function sendPharmacyToLab(id) {
             const request = document.getElementById("pharmacy-lab-request-" + id).value.trim();
@@ -1308,10 +1306,10 @@
         }
 
         function render() {
-            const waiting = patients.filter(p => p.status === "waiting");
-            const doctor = patients.filter(p => p.status === "doctor");
-            const lab = patients.filter(p => p.status === "lab");
-            const pharmacy = patients.filter(p => p.status === "pharmacy");
+            const workflowPatients = patients.filter(patient => sharedPatientIds.has(String(patient.id))); const waiting = workflowPatients.filter(p => p.status === "waiting");
+            const doctor = workflowPatients.filter(p => p.status === "doctor");
+            const lab = workflowPatients.filter(p => p.status === "lab");
+            const pharmacy = workflowPatients.filter(p => p.status === "pharmacy");
 
             document.getElementById("waiting-count").textContent = waiting.length;
             document.getElementById("waiting-list").innerHTML = waiting.length
@@ -1360,7 +1358,7 @@
                 : '<p class="text-slate-500 text-center py-12">No patient is in the laboratory.</p>';
 
             document.getElementById("pharmacy-queue").innerHTML = pharmacy.length
-                ? pharmacy.map(patient => patientCard(patient, `<button onclick="sendPharmacyToDoctor('${patient.id}')" class="bg-blue-600 text-white px-3 py-2 rounded-lg text-sm">Send to Doctor</button>`) +
+                ? pharmacy.map(patient => patientCard(patient, `<button onclick="sendPharmacyToDoctor('${patient.id}')" class="bg-blue-600 text-white px-3 py-2 rounded-lg text-sm">Return to Doctor Queue</button>`) +
                     `<div class="ml-4 mt-2 space-y-2 border-l-2 border-purple-200 pl-4">
                         <p class="text-sm text-slate-600">Prescription: ${escapeHtml(patient.prescription || "Not recorded")}</p>
                         <p class="text-sm text-slate-600">Lab result: ${escapeHtml(patient.labResult || "Not recorded")}</p>
