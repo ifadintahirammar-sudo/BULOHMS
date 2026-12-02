@@ -463,7 +463,7 @@
             const session = safeLoadJson(AUTH_SESSION_KEY, null);
             if (!banner) return;
             if (session && session.name) {
-                banner.textContent = ${session.name} (${session.role || "Staff"}) • Hospital Digital Queue System;
+                banner.textContent = `${session.name} (${session.role || "Staff"}) • Hospital Digital Queue System`;
             } else {
                 banner.textContent = "Hospital Digital Queue System";
             }
